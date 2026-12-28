@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>IGImmortal</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>General</string>
+			<key>footerText</key>
+			<string>Quit and reopen Instagram to apply changes.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.turkbro.igimmortal</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>label</key>
+			<string>Enabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Spoof Profile</string>
+			<key>footerText</key>
+			<string>Auto reports the latest Apple-patched iOS release for your device hardware. Safe stays on the latest patched build of your installed major iOS branch.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSegmentCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.turkbro.igimmortal</string>
+			<key>key</key>
+			<string>spoofProfile</string>
+			<key>validTitles</key>
+			<array>
+				<string>Auto (Latest)</string>
+				<string>Safe (Same Major)</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSTitleValueCell</string>
+			<key>id</key>
+			<string>ACTIVE_TARGET_ID</string>
+			<key>get</key>
+			<string>activeTargetSummary:</string>
+			<key>label</key>
+			<string>Active Target</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Custom Spoof Override</string>
+			<key>footerText</key>
+			<string>Optional. Enter both an iOS version and an Apple build number (equal to or newer than your installed iOS). Leave blank to use the selected profile above.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.turkbro.igimmortal</string>
+			<key>key</key>
+			<string>customSpoofVersion</string>
+			<key>label</key>
+			<string>iOS Version</string>
+			<key>placeholder</key>
+			<string>e.g. 27.3.2</string>
+			<key>noAutoCorrect</key>
+			<true/>
+			<key>isDecimalPad</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.turkbro.igimmortal</string>
+			<key>key</key>
+			<string>customSpoofBuild</string>
+			<key>label</key>
+			<string>Build Number</string>
+			<key>placeholder</key>
+			<string>e.g. 24C105</string>
+			<key>noAutoCorrect</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>resetCustomOverride:</string>
+			<key>label</key>
+			<string>Reset Custom Override</string>
+		</dict>
+	</array>
+</dict>
+</plist>
