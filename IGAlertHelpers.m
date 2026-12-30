@@ -321,7 +321,8 @@ BOOL igimmortal_viewContainsOSSecurityAlert(UIView *view, int depth) {
 }
 
 static BOOL igimmortal_shouldBlockControllerDepth(UIViewController *vc, int depth) {
-    if (!vc || depth > 4 || !igimmortal_isAlertOrQPControllerDepth(vc, 0)) return NO;
+    if (!vc || depth > 4 || igimmortal_isProxyObject(vc)) return NO;
+    if (depth == 0 && !igimmortal_isAlertOrQPControllerDepth(vc, 0)) return NO;
     if ([vc isKindOfClass:[UIAlertController class]]) {
         UIAlertController *ac = (UIAlertController *)vc;
         NSMutableString *buf = [NSMutableString string];
@@ -391,6 +392,16 @@ void igimmortal_dismissOSSecurityController(UIViewController *vc, BOOL alreadyPr
         if ([qpVC respondsToSelector:dismissSel]) {
             ((void (*)(id, SEL))objc_msgSend)(qpVC, dismissSel);
         }
+        if (alreadyPresented && vc.presentingViewController && !vc.isBeingDismissed) {
+            __weak UIViewController *weakVC = vc;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                UIViewController *strongVC = weakVC;
+                if (strongVC && strongVC.presentingViewController && !strongVC.isBeingDismissed) {
+                    [strongVC dismissViewControllerAnimated:NO completion:nil];
+                }
+            });
+        }
+        return;
     }
     if (alreadyPresented && vc.presentingViewController && !vc.isBeingDismissed) {
         [vc dismissViewControllerAnimated:NO completion:nil];

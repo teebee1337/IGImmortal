@@ -40,7 +40,7 @@ LF_CHECK_FILES = [
     "Preferences/Resources/Root.plist",
     "layout/Library/PreferenceLoader/Preferences/IGImmortal.plist",
     "build_standalone.sh", "scripts/build_release.sh",
-    "tests/check_hooks.py",
+    "tests/check_hooks.py", "tests/test_logic.py",
 ]
 
 

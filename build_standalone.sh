@@ -59,10 +59,10 @@ fi
 cp -f "$TMP_DIR/IGImmortal_arm64.dylib" "$OUT_DIR/IGImmortal_arm64.dylib"
 "$LDID" -S "$OUT_DIR/IGImmortal_arm64.dylib"
 "$TOOLCHAIN/lipo" -create "$TMP_DIR/IGImmortal_arm64.dylib" "$TMP_DIR/IGImmortal_arm64e.dylib" \
-    -output "$OUT_DIR/IGImmortal.dylib"
-"$LDID" -S "$OUT_DIR/IGImmortal.dylib"
+    -output "$OUT_DIR/IGImmortal_TrollStore.dylib"
+"$LDID" -S "$OUT_DIR/IGImmortal_TrollStore.dylib"
 
 echo "Verifying linkage & architectures..."
-"$TOOLCHAIN/lipo" -info "$OUT_DIR/IGImmortal.dylib" "$OUT_DIR/IGImmortal_arm64.dylib"
-"$TOOLCHAIN/otool" -L "$OUT_DIR/IGImmortal.dylib"
-ls -lh "$OUT_DIR/IGImmortal.dylib" "$OUT_DIR/IGImmortal_arm64.dylib"
+"$TOOLCHAIN/lipo" -info "$OUT_DIR/IGImmortal_TrollStore.dylib" "$OUT_DIR/IGImmortal_arm64.dylib"
+"$TOOLCHAIN/otool" -L "$OUT_DIR/IGImmortal_TrollStore.dylib"
+ls -lh "$OUT_DIR/IGImmortal_TrollStore.dylib" "$OUT_DIR/IGImmortal_arm64.dylib"

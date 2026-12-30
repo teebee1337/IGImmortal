@@ -153,12 +153,16 @@
         if (completion) completion();
         return;
     }
+    if ([viewControllerToPresent isKindOfClass:[UIAlertController class]]) {
+        %orig(viewControllerToPresent, flag, completion);
+        return;
+    }
     __weak UIViewController *weakPresented = viewControllerToPresent;
     %orig(viewControllerToPresent, flag, ^{
         if (completion) completion();
         // Bloks/QP interstitials may populate text after initial presentation.
-        int64_t delaysMs[3] = {250, 800, 1600};
-        for (int i = 0; i < 3; i++) {
+        int64_t delaysMs[2] = {300, 1000};
+        for (int i = 0; i < 2; i++) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delaysMs[i] * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
                 UIViewController *vc = weakPresented;
                 if (!vc || vc.isBeingDismissed || !vc.presentingViewController) return;

@@ -97,63 +97,12 @@ static BOOL igimmortal_disabledAtLaunch(void) {
     return NO;
 }
 
-// Rewrites Instagram ("iOS 15_1_1;"), Facebook/Tigon ("FBSV/15.1.1;") and WKWebView ("OS 15_1_1 like Mac OS X") UA tokens.
+// Rewrites Instagram ("iOS 15_1_1;"), Facebook/Tigon ("FBSV/15.1.1;") and WKWebView ("OS 15_1_1 like Mac OS X", "Version/15.1.1 ", "Mobile/19B81") UA tokens.
 static NSString *igimmortal_rewriteUserAgentString(NSString *ua) {
     igimmortal_initSpoofConfig();
-    if (![ua isKindOfClass:[NSString class]] || !ua.length || !gShouldSpoofNetwork || !gNetworkOSVersion.length) {
-        return ua;
-    }
-    NSString *majorMinor = [NSString stringWithFormat:@"%ld.%ld", (long)gRealMajor, (long)gRealMinor];
-    NSString *threePart = [NSString stringWithFormat:@"%ld.%ld.%ld", (long)gRealMajor, (long)gRealMinor, (long)gRealPatch];
-    NSMutableArray<NSString *> *realDots = [NSMutableArray arrayWithCapacity:3];
-    if (gRealVersionStr.length > 0) [realDots addObject:gRealVersionStr];
-    if (![realDots containsObject:threePart]) [realDots addObject:threePart];
-    if (![realDots containsObject:majorMinor]) [realDots addObject:majorMinor];
-
-    NSString *spoofUnder = [gNetworkOSVersion stringByReplacingOccurrencesOfString:@"." withString:@"_"];
-    NSString *out = ua;
-
-    for (NSString *ver in realDots) {
-        if (!ver.length || [ver isEqualToString:gNetworkOSVersion]) continue;
-        NSString *verUnder = [ver stringByReplacingOccurrencesOfString:@"." withString:@"_"];
-
-        NSString *igUnder = [NSString stringWithFormat:@"iOS %@;", verUnder];
-        if ([out containsString:igUnder]) {
-            out = [out stringByReplacingOccurrencesOfString:igUnder
-                                                 withString:[NSString stringWithFormat:@"iOS %@;", spoofUnder]];
-        }
-        NSString *igUnderParen = [NSString stringWithFormat:@"iOS %@)", verUnder];
-        if ([out containsString:igUnderParen]) {
-            out = [out stringByReplacingOccurrencesOfString:igUnderParen
-                                                 withString:[NSString stringWithFormat:@"iOS %@)", spoofUnder]];
-        }
-        NSString *igDot = [NSString stringWithFormat:@"iOS %@;", ver];
-        if ([out containsString:igDot]) {
-            out = [out stringByReplacingOccurrencesOfString:igDot
-                                                 withString:[NSString stringWithFormat:@"iOS %@;", gNetworkOSVersion]];
-        }
-        NSString *igDotParen = [NSString stringWithFormat:@"iOS %@)", ver];
-        if ([out containsString:igDotParen]) {
-            out = [out stringByReplacingOccurrencesOfString:igDotParen
-                                                 withString:[NSString stringWithFormat:@"iOS %@)", gNetworkOSVersion]];
-        }
-        NSString *wkUnder = [NSString stringWithFormat:@"OS %@ like Mac OS X", verUnder];
-        if ([out containsString:wkUnder]) {
-            out = [out stringByReplacingOccurrencesOfString:wkUnder
-                                                 withString:[NSString stringWithFormat:@"OS %@ like Mac OS X", spoofUnder]];
-        }
-        NSString *fbSemi = [NSString stringWithFormat:@"FBSV/%@;", ver];
-        if ([out containsString:fbSemi]) {
-            out = [out stringByReplacingOccurrencesOfString:fbSemi
-                                                 withString:[NSString stringWithFormat:@"FBSV/%@;", gNetworkOSVersion]];
-        }
-        NSString *fbBracket = [NSString stringWithFormat:@"FBSV/%@]", ver];
-        if ([out containsString:fbBracket]) {
-            out = [out stringByReplacingOccurrencesOfString:fbBracket
-                                                 withString:[NSString stringWithFormat:@"FBSV/%@]", gNetworkOSVersion]];
-        }
-    }
-    return out;
+    if (!gShouldSpoofNetwork) return ua;
+    return igimmortal_rewriteUserAgentForValues(ua, gRealVersionStr, gRealMajor, gRealMinor, gRealPatch,
+                                                gRealBuildStr, gNetworkOSVersion, gNetworkOSBuild);
 }
 
 static NSDictionary *igimmortal_rewriteHeaderDictionary(NSDictionary *headers) {
@@ -215,9 +164,33 @@ static void igimmortal_safelyHookSymbol(const char *name, void *replacement, voi
 #endif
     if ((uintptr_t)insnPtr % sizeof(uint32_t)) return;
 
+    void *targetSym = sym;
+    const uint32_t *targetInsnPtr = insnPtr;
+    const char *thunkDestName = NULL;
+    uint32_t insn0 = 0;
+    memcpy(&insn0, insnPtr, sizeof(insn0));
+    // Follow a single same-image unconditional B thunk so thin wrappers still get inline-hooked.
+    if ((insn0 & 0xFC000000) == 0x14000000) {
+        int32_t imm26 = (int32_t)(insn0 & 0x03FFFFFFU);
+        if (imm26 & 0x02000000) imm26 -= 0x04000000;
+        const uint32_t *branchTarget = insnPtr + imm26;
+        Dl_info srcInfo, dstInfo;
+        if (dladdr(insnPtr, &srcInfo) != 0 && dladdr(branchTarget, &dstInfo) != 0 &&
+            srcInfo.dli_fbase != NULL && srcInfo.dli_fbase == dstInfo.dli_fbase &&
+            (!orig || dstInfo.dli_saddr == (const void *)branchTarget)) {
+            targetInsnPtr = branchTarget;
+            thunkDestName = dstInfo.dli_sname;
+#if __has_feature(ptrauth_calls)
+            targetSym = ptrauth_sign_unauthenticated((void *)branchTarget, ptrauth_key_asia, 0);
+#else
+            targetSym = (void *)branchTarget;
+#endif
+        }
+    }
+
     int stubIdx = 0;
     uint32_t stubInsn = 0;
-    if (igimmortal_isShortARM64Stub(insnPtr, &stubIdx, &stubInsn)) {
+    if (igimmortal_isShortARM64Stub(targetInsnPtr, &stubIdx, &stubInsn)) {
         NSLog(@"[%s] Skipping short ARM64 stub at %s (insn[%d]=0x%08x)", logTag, name, stubIdx, stubInsn);
         return;
     }
@@ -225,7 +198,7 @@ static void igimmortal_safelyHookSymbol(const char *name, void *replacement, voi
     static os_unfair_lock gIGIHookedTargetsLock = OS_UNFAIR_LOCK_INIT;
     static uintptr_t hookedTargets[64];
     static size_t hookedCount = 0;
-    uintptr_t targetAddr = (uintptr_t)insnPtr;
+    uintptr_t targetAddr = (uintptr_t)targetInsnPtr;
     os_unfair_lock_lock(&gIGIHookedTargetsLock);
     for (size_t i = 0; i < hookedCount; i++) {
         if (hookedTargets[i] == targetAddr) {
@@ -239,8 +212,13 @@ static void igimmortal_safelyHookSymbol(const char *name, void *replacement, voi
     }
     os_unfair_lock_unlock(&gIGIHookedTargetsLock);
 
-    hookFn(sym, replacement, orig);
-    NSLog(@"[%s] Successfully hooked symbol %s", logTag, name);
+    void *dummyOrig = NULL;
+    hookFn(targetSym, replacement, orig ? orig : &dummyOrig);
+    if (targetInsnPtr != insnPtr) {
+        NSLog(@"[%s] Successfully hooked symbol %s (via thunk -> %s)", logTag, name, thunkDestName ?: "unknown");
+    } else {
+        NSLog(@"[%s] Successfully hooked symbol %s", logTag, name);
+    }
 }
 
 static Method igimmortal_resolveInstanceMethod(Class cls, SEL sel) {
@@ -400,6 +378,7 @@ static CFReadStreamRef _new_CFReadStreamCreateWithFile(CFAllocatorRef alloc, CFU
 // Meta FBSharedFramework C hooks
 // -------------------------------------------------------------
 static NSString * (*_orig_METAOSGetVersionString)(void) = NULL;
+static NSString * (*_orig_FBDeviceSystemVersion)(void) = NULL;
 static NSString * (*_orig_METAOSBuildGetVersionString)(void) = NULL;
 static NSString * (*_orig_METAGetWKWebViewUserAgent)(NSUInteger) = NULL;
 static NSString * (*_orig_METAWKWebViewDefaultUserAgentForCurrentApp)(void) = NULL;
@@ -410,6 +389,14 @@ static NSString *_new_METAOSGetVersionString(void) {
         return gNetworkOSVersion;
     }
     return _orig_METAOSGetVersionString ? _orig_METAOSGetVersionString() : gRealVersionStr;
+}
+
+static NSString *_new_FBDeviceSystemVersion(void) {
+    igimmortal_initSpoofConfig();
+    if (gShouldSpoofNetwork && gNetworkOSVersion.length > 0) {
+        return gNetworkOSVersion;
+    }
+    return _orig_FBDeviceSystemVersion ? _orig_FBDeviceSystemVersion() : gRealVersionStr;
 }
 
 static NSString *_new_METAOSBuildGetVersionString(void) {
@@ -802,6 +789,7 @@ static void igimmortal_installCoreRuntimeHooks(const char *logTag) {
     _orig_fopen_darwin_extsn = (FILE *(*)(const char *, const char *))dlsym(RTLD_NEXT, "fopen$DARWIN_EXTSN") ?: _orig_fopen;
     _orig_CFReadStreamCreateWithFile = (CFReadStreamRef (*)(CFAllocatorRef, CFURLRef))dlsym(RTLD_NEXT, "CFReadStreamCreateWithFile");
     _orig_METAOSGetVersionString = (NSString *(*)(void))dlsym(RTLD_DEFAULT, "METAOSGetVersionString");
+    _orig_FBDeviceSystemVersion = (NSString *(*)(void))dlsym(RTLD_DEFAULT, "FBDeviceSystemVersion");
     _orig_METAOSBuildGetVersionString = (NSString *(*)(void))dlsym(RTLD_DEFAULT, "METAOSBuildGetVersionString");
     _orig_METAGetWKWebViewUserAgent = (NSString *(*)(NSUInteger))dlsym(RTLD_DEFAULT, "METAGetWKWebViewUserAgent");
     _orig_METAWKWebViewDefaultUserAgentForCurrentApp = (NSString *(*)(void))dlsym(RTLD_DEFAULT, "METAWKWebViewDefaultUserAgentForCurrentApp");
@@ -826,7 +814,7 @@ static void igimmortal_installCoreRuntimeHooks(const char *logTag) {
         }
         igimmortal_safelyHookSymbol("CFReadStreamCreateWithFile", (void *)&_new_CFReadStreamCreateWithFile, (void **)&_orig_CFReadStreamCreateWithFile, inlineHook, logTag);
         igimmortal_safelyHookSymbol("METAOSGetVersionString", (void *)&_new_METAOSGetVersionString, (void **)&_orig_METAOSGetVersionString, inlineHook, logTag);
-        igimmortal_safelyHookSymbol("FBDeviceSystemVersion", (void *)&_new_METAOSGetVersionString, (void **)&_orig_METAOSGetVersionString, inlineHook, logTag);
+        igimmortal_safelyHookSymbol("FBDeviceSystemVersion", (void *)&_new_FBDeviceSystemVersion, (void **)&_orig_FBDeviceSystemVersion, inlineHook, logTag);
         igimmortal_safelyHookSymbol("METAOSBuildGetVersionString", (void *)&_new_METAOSBuildGetVersionString, (void **)&_orig_METAOSBuildGetVersionString, inlineHook, logTag);
         igimmortal_safelyHookSymbol("METAGetWKWebViewUserAgent", (void *)&_new_METAGetWKWebViewUserAgent, (void **)&_orig_METAGetWKWebViewUserAgent, inlineHook, logTag);
         igimmortal_safelyHookSymbol("METAWKWebViewDefaultUserAgentForCurrentApp", (void *)&_new_METAWKWebViewDefaultUserAgentForCurrentApp, (void **)&_orig_METAWKWebViewDefaultUserAgentForCurrentApp, inlineHook, logTag);
@@ -844,7 +832,7 @@ static void igimmortal_installCoreRuntimeHooks(const char *logTag) {
         {"fopen$DARWIN_EXTSN", (void *)&_new_fopen_darwin_extsn, (void **)&_orig_fopen_darwin_extsn},
         {"CFReadStreamCreateWithFile", (void *)&_new_CFReadStreamCreateWithFile, (void **)&_orig_CFReadStreamCreateWithFile},
         {"METAOSGetVersionString", (void *)&_new_METAOSGetVersionString, (void **)&_orig_METAOSGetVersionString},
-        {"FBDeviceSystemVersion", (void *)&_new_METAOSGetVersionString, (void **)&_orig_METAOSGetVersionString},
+        {"FBDeviceSystemVersion", (void *)&_new_FBDeviceSystemVersion, (void **)&_orig_FBDeviceSystemVersion},
         {"METAOSBuildGetVersionString", (void *)&_new_METAOSBuildGetVersionString, (void **)&_orig_METAOSBuildGetVersionString},
         {"METAGetWKWebViewUserAgent", (void *)&_new_METAGetWKWebViewUserAgent, (void **)&_orig_METAGetWKWebViewUserAgent},
         {"METAWKWebViewDefaultUserAgentForCurrentApp", (void *)&_new_METAWKWebViewDefaultUserAgentForCurrentApp, (void **)&_orig_METAWKWebViewDefaultUserAgentForCurrentApp},
