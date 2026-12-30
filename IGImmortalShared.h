@@ -15,7 +15,7 @@ typedef bool BOOL;
 #endif
 #include <string.h>
 
-#define IGIMMORTAL_VERSION "1.0.0"
+#define IGIMMORTAL_VERSION "1.0.1"
 
 static inline BOOL igimmortal_cstrHasPrefix(const char *s, const char *prefix) {
     return s && prefix && strncmp(s, prefix, strlen(prefix)) == 0;

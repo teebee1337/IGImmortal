@@ -1,6 +1,6 @@
 Package: com.turkbro.igimmortal
 Name: IGImmortal
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm
 Description: Lightweight dual-layer iOS version & build spoof and OS security alert bypass for Instagram on rootless & rootful jailbreaks (iOS 14+)
 Maintainer: turkbro
